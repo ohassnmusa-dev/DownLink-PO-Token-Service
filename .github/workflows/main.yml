@@ -1,0 +1,69 @@
+name: Build DownLink APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Download Release ZIP and build APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Download project ZIP from latest Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p source
+          RELEASE_TAG="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName')"
+          echo "Latest release tag: $RELEASE_TAG"
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "DownLink_Android_Project_FIXED_v0.1.6.zip" \
+            --dir source
+          test -s source/DownLink_Android_Project_FIXED_v0.1.6.zip
+          unzip -q source/DownLink_Android_Project_FIXED_v0.1.6.zip -d source/unpacked
+
+      - name: Locate project root
+        id: project
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="$(find "$GITHUB_WORKSPACE/source/unpacked" -name settings.gradle.kts -printf '%h\n' | head -n 1)"
+          test -n "$PROJECT_DIR" || { echo "Project root not found in ZIP"; exit 1; }
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android API 36
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Build debug and release APKs
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleRelease
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: DownLink-APK-v0.1.6
+          if-no-files-found: error
+          path: |
+            ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+            ${{ steps.project.outputs.dir }}/app/build/outputs/apk/release/app-release-unsigned.apk
