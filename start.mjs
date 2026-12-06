@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.PORT || 10000);
-const API_KEY = process.env.API_KEY || '';
+const API_KEY = (process.env.API_KEY || '').trim();
 const INTERNAL_PORT = 4416;
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROVIDER_ENTRY = process.env.BGUTIL_SERVER_ENTRY || path.join(APP_DIR, 'bgutil-ytdlp-pot-provider', 'server', 'build', 'main.js');
@@ -94,8 +94,9 @@ const server = http.createServer(async (request, response) => {
     return sendJson(response, 415, { error: 'Content-Type must be application/json' });
   }
 
-  const auth = String(request.headers.authorization || '');
-  const suppliedKey = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  const auth = String(request.headers.authorization || '').trim();
+  const bearerMatch = auth.match(/^Bearer\\s+(.+)$/i);
+  const suppliedKey = bearerMatch ? bearerMatch[1].trim() : '';
   if (!secureEqual(suppliedKey, API_KEY)) {
     return sendJson(response, 401, { error: 'Invalid API key' });
   }
