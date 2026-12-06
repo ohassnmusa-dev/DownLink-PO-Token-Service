@@ -1,3 +1,4 @@
+
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { timingSafeEqual } from 'node:crypto';
@@ -95,7 +96,7 @@ const server = http.createServer(async (request, response) => {
   }
 
   const auth = String(request.headers.authorization || '').trim();
-  const bearerMatch = auth.match(/^Bearer\\s+(.+)$/i);
+  const bearerMatch = auth.match(/^Bearer\s+(.+)$/i);
   const suppliedKey = bearerMatch ? bearerMatch[1].trim() : '';
   if (!secureEqual(suppliedKey, API_KEY)) {
     return sendJson(response, 401, { error: 'Invalid API key' });
